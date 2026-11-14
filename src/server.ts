@@ -27,7 +27,7 @@ import { backfillCuisines, backfillGoogleTypes, isCuisine } from './cuisine.ts';
 import { refineGenericCategories } from './categories.ts';
 import { allowanceFromStore, setBalance } from './aiUsage.ts';
 import { connectGmaps, disconnectGmaps, ensureGmapsTables, gmapsCheck, gmapsCycle, gmapsStatus } from './sync/savedListRunner.ts';
-import { closeAllBrowsers, lockKey, profileLauncher, waitLock } from './sync/gmapsBrowser.ts';
+import { closeAllBrowsers, lockKey, profileLauncher, snapshotAllBrowsers, waitLock } from './sync/gmapsBrowser.ts';
 import { GmapsSignin, remoteBrowser, type RemoteBrowser } from './sync/gmapsSignin.ts';
 import { openListing, probeListMenu, probeNewList, readSaveState, sessionDiagnostics } from './sync/savedList.ts';
 import { findChrome } from './sync/mymaps.ts';
@@ -552,6 +552,7 @@ export function startServer(o: ServerOptions = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const s = startServer();
   log(`reelocations listening on :${process.env.PORT ?? 8080} (data: ${s.app.cfg.dataDir})`);
-  const stop = async (sig: string) => { log(`${sig}: closing (database checkpoint)`); await s.close().catch(() => {}); process.exit(0); };
+  // The Google session's cookies first: a redeploy may kill the process before the rest of the shutdown is done.
+  const stop = async (sig: string) => { log(`${sig}: closing (database checkpoint)`); await snapshotAllBrowsers().catch(() => {}); await s.close().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', () => void stop('SIGTERM')); process.on('SIGINT', () => void stop('SIGINT'));
 }

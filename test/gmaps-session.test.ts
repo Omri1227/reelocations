@@ -245,8 +245,10 @@ test('Google Maps list: the browser stays open between runs; after a restart the
     const b = await launch(file);
     assert.ok((await b.page.context().cookies('https://www.google.com')).some((c: any) => c.name === 'SID' && c.value === 'abc'), 'the snapshot cookies are in the browser although the profile lacked them');
     await b.page.context().addCookies([{ ...sid, value: 'rotated' }]); // Google rotates a cookie
+    await b.page.goto('data:text/html,<title>a Google page</title>');
     await b.close();
     assert.equal(readSnapshotCookies(file).find((c) => c.name === 'SID')?.value, 'rotated', 'every run keeps the newest cookies');
+    assert.equal(b.page.url(), 'about:blank', 'between runs the browser is off Google\'s page (nothing refreshes the cookies unseen)');
     const b2 = await launch(file);
     assert.equal(b2.page, b.page, 'the next run uses the same open browser');
     assert.equal(hasLiveBrowser(file), true);

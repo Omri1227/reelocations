@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Store } from '../db.ts';
 import { nowIso } from '../db.ts';
-import { adoptBrowser, DESKTOP, lockKey, openProfile, waitLock, type Viewport } from './gmapsBrowser.ts';
+import { adoptBrowser, DESKTOP, lockKey, openProfile, parkBrowser, waitLock, type Viewport } from './gmapsBrowser.ts';
 import { accountsPageKind, signedInEmail } from './savedList.ts';
 import { accountHash, connectGmaps, ensureGmapsTables, gmapsDir, probeSession } from './savedListRunner.ts';
 
@@ -132,8 +132,10 @@ export class GmapsSignin {
     // cookies is what got every earlier session signed out by Google — see gmapsBrowser.ts).
     const ctx = s.ctx!;
     const id = connectGmaps(store, this.o.dataDir(), { collectionId: s.collectionId, userId: s.userId, state, profileDir: s.dir, account: email });
-    adoptBrowser((store.db.prepare('SELECT state_file FROM gmaps_destinations WHERE id=?').get(id) as any).state_file, ctx);
+    const file = (store.db.prepare('SELECT state_file FROM gmaps_destinations WHERE id=?').get(id) as any).state_file;
+    adoptBrowser(file, ctx);
     s.ctx = null;
+    await parkBrowser(file); // off Google's page until the first run; snapshot of the newest cookies
     store.db.prepare('UPDATE gmaps_destinations SET last_ok_at=?, last_check_at=? WHERE id=?').run(nowIso(), nowIso(), id);
     await this.end(s, 'connected', 'Connected.', true);
     this.o.log(`google maps list connected by sign-in on the server: destination ${id} (collection ${s.collectionId})`); // never the session or the account

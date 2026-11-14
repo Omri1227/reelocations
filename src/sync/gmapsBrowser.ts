@@ -68,6 +68,7 @@ export function adoptBrowser(stateFile: string, ctx: any) {
   const k = keyOf(stateFile); const pages = ctx.pages();
   live.set(k, { ctx, page: pages[pages.length - 1] ?? null });
   ctx.on?.('close', () => { if (live.get(k)?.ctx === ctx) live.delete(k); });
+  startSnapshots();
 }
 /** Close a destination's live browser without keeping its cookies (it is being replaced or disconnected). */
 export function discardBrowser(stateFile: string) {
@@ -75,6 +76,30 @@ export function discardBrowser(stateFile: string) {
   void l?.ctx.close().catch(() => {});
 }
 export const hasLiveBrowser = (stateFile: string) => live.has(keyOf(stateFile));
+/**
+ * Keep the snapshot current. Found 2026-11-14: a redeploy started the browser again from a snapshot 6 minutes old —
+ * the shutdown never got to write one, and in those minutes Google's open page had refreshed __Secure-1PSIDTS. Google
+ * then saw an outdated session cookie (what a stolen copy looks like) and signed the session out. So: between runs the
+ * browser leaves Google's page (nothing refreshes behind our back), every run ends with a snapshot, a timer writes one
+ * every minute, and shutdown writes one before anything else.
+ */
+export async function snapshotAllBrowsers() {
+  await Promise.all([...live.entries()].map(([k, l]) => keepSnapshot(k, l.ctx).catch(() => {})));
+}
+let snapTimer: ReturnType<typeof setInterval> | null = null;
+function startSnapshots() {
+  if (snapTimer) return;
+  snapTimer = setInterval(() => { if (live.size) void snapshotAllBrowsers(); }, 60_000);
+  snapTimer.unref?.();
+}
+/** End a run: leave Google's page, then keep the cookies. */
+async function park(stateFile: string, l: Live) {
+  try { if (l.page && !l.page.isClosed?.()) await l.page.goto('about:blank', { timeout: 10_000 }); } catch { /* keep going */ }
+  await keepSnapshot(stateFile, l.ctx).catch(() => {});
+}
+/** The sign-in just handed its browser over: park it the same way. */
+export async function parkBrowser(stateFile: string) { const l = live.get(keyOf(stateFile)); if (l) await park(stateFile, l); }
+
 /** Server shutdown: snapshot and close every live browser (Chromium writes its profile on a proper close). */
 export async function closeAllBrowsers() {
   const all = [...live.entries()]; live.clear();
@@ -177,8 +202,8 @@ export function profileLauncher(chromePath: string) {
     return {
       page: cur.page,
       save: () => keepSnapshot(stateFile, cur.ctx),
-      // The browser stays open (and on Google's page, which keeps refreshing the session like a person's open tab).
-      close: async () => { await keepSnapshot(stateFile, cur.ctx).catch(() => {}); },
+      // The browser stays open, parked on a blank page with its cookies kept (see snapshotAllBrowsers).
+      close: async () => { await park(stateFile, cur); },
     };
   };
 }
