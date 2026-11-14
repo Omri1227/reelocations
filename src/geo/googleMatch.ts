@@ -1,6 +1,6 @@
 import type { Store } from '../db.ts';
 import type { Candidate, Category, PlaceRow } from '../types.ts';
-import { categoriesCompatible, letterSimilarity } from '../resolve/resolver.ts';
+import { categoriesCompatible, letterSimilarity, listingBase } from '../resolve/resolver.ts';
 import { haversineKm } from './geometry.ts';
 import { distinctiveTokens, nameSimilarity, norm, tokens } from '../util/text.ts';
 import { CATEGORY_INFO } from '../categories.ts';
@@ -23,6 +23,8 @@ export interface MatchInput {
   country?: string | null; locality?: string | null;
   /** The Reel's own text (caption, OCR, note) — used only to find branch/neighbourhood words next to the name. */
   evidence?: string[];
+  /** Other names of the place, e.g. the local-script name the AI read ("נתנזון" for "Natanzon"). */
+  aliases?: string[];
 }
 
 /** Words that mark a particular outlet of a chain. */
@@ -69,6 +71,8 @@ export function scoreListing(p: MatchInput, g: Candidate, branchWords: string[])
   // "<Gorge> (<River>–<River> Confluence area)": the qualifier is a name of its own when it carries ≥2 identifying words.
   const sp = splitName(p.name);
   const alts = sp.qualifier && distinctiveTokens(sp.qualifier).length >= 2 && !BRANCH.test(sp.qualifier) ? [sp.base, sp.qualifier.replace(/\b(area|region|zone)\b/gi, '').trim()] : [sp.base];
+  // The local-script name: a Latin pin name cannot be compared letter by letter with a Hebrew/Japanese listing.
+  for (const a of p.aliases ?? []) if (a.trim() && !alts.includes(a.trim())) alts.push(a.trim());
   let best: Scored | null = null;
   for (const alt of alts) {
     const s = scoreListingAs(p, alt === sp.base ? p.name : alt, g, branchWords);
@@ -99,7 +103,8 @@ function scoreListingAs(p: MatchInput, pinName: string, g: Candidate, branchWord
   // What makes the names the same must be the identifying words, not "Sushi" + "Restaurant": a listing named only
   // with generic words never counts, and the identifying words of both sides must largely agree (the listing's
   // address may supply a neighbourhood the pin name carries, e.g. "Ginza").
-  const pinD = distinctiveTokens(base), gD = distinctiveTokens(g.name).filter((t) => !BRANCH.test(t));
+  // The town Google appends after a dash ("נתנזון - חיפה") is not part of the name.
+  const pinD = distinctiveTokens(base), gD = distinctiveTokens(listingBase(g.name)).filter((t) => !BRANCH.test(t));
   const same = (a: string, b: string) => a === b || (a.length >= 3 && b.length >= 3 && letterSimilarity(a, b) >= 0.66);
   if (!gD.length) name = Math.min(name, 0.5);
   else if (pinD.length) {
@@ -176,7 +181,21 @@ export async function matchListing(p: MatchInput, search: GoogleSearch): Promise
   let results = await search(q, bias);
   const { base, qualifier } = splitName(p.name);
   if (qualifier && !results.length) results = await search(where ? `${base}, ${where}` : base, bias);
-  return decideListing(p, results);
+  const first = decideListing(p, results);
+  if (first.status === 'matched') return first;
+  // A bare name may be a street too: "Natanzon, Haifa" finds Natanzon Street, while "Natanzon restaurant, Haifa" and
+  // the Hebrew "נתנזון, Haifa" find the burger restaurant first (seen live 2026-11-14). Ask again with the kind of
+  // place and with the local-script names; all answers are judged together, by the same rules.
+  const kind = CATEGORY_INFO[p.category]?.label.split(/\s*[/(]/)[0]!.trim().toLowerCase();
+  const more = [
+    ...(kind && !['other', 'area'].includes(p.category) && !norm(p.name).includes(norm(kind)) ? [`${base} ${kind}`] : []),
+    ...(p.aliases ?? []).filter((a) => a.trim() && norm(a) !== norm(base)),
+  ].slice(0, 3);
+  if (!more.length) return first;
+  const seen = new Set(results.map((r) => r.googlePlaceId ?? r.ref));
+  for (const m of more) for (const r of await search(where ? `${m}, ${where}` : m, bias)) if (!seen.has(r.googlePlaceId ?? r.ref)) { seen.add(r.googlePlaceId ?? r.ref); results.push(r); }
+  const again = decideListing(p, results);
+  return again.status === 'none' && first.status === 'ambiguous' ? first : again;
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -194,6 +213,18 @@ function evidenceFor(store: Store, placeId: string): string[] {
     out.push(...store.notesFor(l.reel_key));
   }
   return out;
+}
+
+/** The local-script names the AI gave for this pin ("נתנזון" for "Natanzon"), from the Reels that show it. */
+function aliasesFor(store: Store, p: PlaceRow): string[] {
+  const out = new Set<string>();
+  for (const l of store.linksForPlace(p.place_id)) {
+    try {
+      for (const a of JSON.parse(store.getKv(`ai:result:${l.reel_key}`) ?? '{"places":[]}').places ?? [])
+        if (a?.local_name && norm(a.name ?? '') === norm(p.name)) out.add(String(a.local_name));
+    } catch { /* no AI result */ }
+  }
+  return [...out].slice(0, 3);
 }
 
 /** Pins that still need a Google listing lookup (no place ID; not already queued for review; "none" retried monthly). */
@@ -293,7 +324,7 @@ export async function matchStoredPlaces(store: Store, search: GoogleSearch, opts
   const out = { matched: 0, review: 0, none: 0 };
   for (const p of placesNeedingListing(store, opts.limit ?? 10)) {
     let m: GoogleMatch;
-    try { m = await matchListing({ ...p, evidence: evidenceFor(store, p.place_id) }, search); } catch (e) { opts.log?.(`google listing for ${p.name}: deferred (${(e as Error).message})`); continue; }
+    try { m = await matchListing({ ...p, evidence: evidenceFor(store, p.place_id), aliases: aliasesFor(store, p) }, search); } catch (e) { opts.log?.(`google listing for ${p.name}: deferred (${(e as Error).message})`); continue; }
     const at = new Date().toISOString();
     if (m.status === 'matched') {
       store.applyGoogleListing(p.place_id, { googlePlaceId: m.cand.googlePlaceId!, lat: m.cand.lat, lon: m.cand.lon, address: m.cand.displayName, confirm: true, types: m.cand.types });
@@ -326,7 +357,7 @@ export async function recheckListings(store: Store, search: GoogleSearch, log?: 
   for (const r of store.db.prepare("SELECT k, v FROM kv WHERE k LIKE 'gmatch:%' AND k <> 'gmatch:rules'").all() as any[]) {
     const st = JSON.parse(r.v); if (st.status !== 'matched' || st.by !== 'auto') continue;
     const p = store.getPlace(String(r.k).slice('gmatch:'.length)); if (!p?.google_place_id) continue;
-    const m = await matchListing({ ...p, evidence: evidenceFor(store, p.place_id) }, search);
+    const m = await matchListing({ ...p, evidence: evidenceFor(store, p.place_id), aliases: aliasesFor(store, p) }, search);
     if (m.status === 'matched' && m.cand.googlePlaceId === p.google_place_id) continue;
     store.db.prepare('UPDATE places SET google_place_id=NULL, coords_fetched_at=NULL, updated_at=? WHERE place_id=?').run(new Date().toISOString(), p.place_id);
     store.setKv(r.k, JSON.stringify({ status: 'none', at: new Date().toISOString(), why: `stricter rules: ${m.why}` }));

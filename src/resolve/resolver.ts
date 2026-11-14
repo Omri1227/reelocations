@@ -77,6 +77,9 @@ export function spellingVariants(text: string): string[] {
   return [...out];
 }
 
+/** A listing's name without the town or branch Google appends after a dash: "נתנזון - חיפה" → "נתנזון". */
+export const listingBase = (name: string) => name.split(/\s+[-–—|]\s+/)[0]!.trim() || name;
+
 /** All names to search/compare for a clue: "A (B)" variants plus aliases (local-script name). */
 export const clueNames = (c: Clue): string[] => [...new Set([...nameVariants(c.text), ...(c.aliases ?? [])])];
 
@@ -153,8 +156,12 @@ export function decide(clue: Clue, rankedIn: Candidate[]): Decision {
     if (sameNamedContainer(ranked[1], ranked[0])) ranked = [ranked[1], ranked[0], ...ranked.slice(2)];
     if (sameNamedContainer(ranked[0], ranked[1])) ranked = [ranked[0], ...ranked.slice(2), ranked[1]];
   }
-  const exact = (c: Candidate) => clueNames(clue).some((t) => [c.name, ...c.names].some((n) => norm(n) === norm(t)));
-  { const ex = ranked.findIndex(exact); if (ex > 0 && ranked[0] && !exact(ranked[0]) && (ranked[0].score ?? 0) - (ranked[ex]!.score ?? 0) < 0.15) ranked = [ranked[ex]!, ...ranked.filter((_, i) => i !== ex)]; }
+  // Exact name, also when the listing adds its town after a dash: Google lists "נתנזון - חיפה" for the clue "נתנזון".
+  const exact = (c: Candidate) => clueNames(clue).some((t) => [c.name, ...c.names].some((n) => norm(n) === norm(t) || norm(listingBase(n)) === norm(t)));
+  // The exact name wins a close race — never by leaving the Reel's area: two streets named "נתנזון" 4 km away were
+  // promoted over the burger restaurant inside the mall the caption names, and the pin became an AI estimate (seen
+  // live 2026-11-14).
+  { const ex = ranked.findIndex(exact); if (ex > 0 && ranked[0] && !exact(ranked[0]) && (ranked[0].score ?? 0) - (ranked[ex]!.score ?? 0) < 0.15 && (ranked[ex]!.scoreParts?.context ?? 0.5) >= (ranked[0].scoreParts?.context ?? 0.5)) ranked = [ranked[ex]!, ...ranked.filter((_, i) => i !== ex)]; }
   // A place clue whose top hit is the village/district of the same name ("山里郷" the village) while the sight itself is
   // listed with that exact name (a village listed by Google as the sight itself) → the sight, not the district.
   if (ranked[0]?.isArea && clue.kind !== 'area') {

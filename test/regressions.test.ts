@@ -137,3 +137,32 @@ test('country names in different spellings are the same country; short CJK names
   assert.ok(!c.some((x) => x.text.includes('@')));
   assert.deepEqual(names('1. 見本寺\n2. 例示神社'), ['見本寺', '例示神社']);
 });
+
+// Seen live 2026-11-14 (made-up names here): "📍<name>, <mall> <city>" — Google listed the burger restaurant inside the
+// mall as "<name> - <city>", but two streets with exactly the name 4 km away were preferred for their exact name, fell
+// outside the mall, and the pin became an AI estimate. Later, "<name>, <city>" alone found only the street.
+test('a listing inside the named mall beats same-named streets outside it; "Name - City" counts as the name', async () => {
+  const { resolveReel } = await import('../src/resolve/resolver.ts');
+  const mall = { ref: 'osm:way:1', name: 'Sample Mall - Haifa', displayName: 'Sample Mall - Haifa, Haifa, Israel', lat: 32.7896, lon: 34.965, category: 'mall' as const, isArea: false, isRoute: false, names: ['קניון דוגמה חיפה'], bbox: [32.7892, 32.7901, 34.9635, 34.9667] as [number, number, number, number] };
+  const street = (id: number, lat: number) => ({ ref: `osm:way:${id}`, name: 'Burgeron', displayName: 'Burgeron, Downtown, Haifa, Israel', lat, lon: 35.0, category: 'other' as const, isArea: false, isRoute: false, names: ['Burgeron', 'בורגרון'] });
+  const listing = { ref: 'gplace:G1', googlePlaceId: 'G1', name: 'בורגרון - חיפה', displayName: 'בורגרון - חיפה, בקניון דוגמה, Example St 4, Haifa, Israel', lat: 32.7895, lon: 34.9655, category: 'restaurant' as const, isArea: false, isRoute: false, names: ['בורגרון - חיפה'], types: ['hamburger_restaurant', 'restaurant'] };
+  const deps: any = { geocoder: { search: async (q: string) => (q === 'קניון דוגמה חיפה' ? [mall] : q === 'בורגרון' ? [street(2, 32.8168), street(3, 32.8184)] : []) }, google: async () => [listing] };
+  const r = await resolveReel([{ source: 'caption', text: 'וואו איזה המבורגר!!\n📍בורגרון, קניון דוגמה חיפה @burgeron.il' }], deps);
+  assert.deepEqual(r.links.map((l) => [l.place.google_place_id, l.place.confidence]), [['G1', 'confirmed']]);
+  assert.equal(r.status, 'resolved');
+
+  // The later Google lookup for a pin that is still an estimate: the bare name finds the street; the kind of place or
+  // the local-script name finds the restaurant.
+  const { matchListing } = await import('../src/geo/googleMatch.ts');
+  const gStreet = { ...listing, ref: 'gplace:S1', googlePlaceId: 'S1', name: 'Burgeron Street', displayName: 'Burgeron Street, Burgeron St, Haifa, Israel', category: 'other' as const, lat: 32.8168, lon: 35.0, types: ['route'] };
+  const asked: string[] = [];
+  const search = async (q: string) => { asked.push(q); return /restaurant|בורגרון/.test(q) ? [listing] : [gStreet]; };
+  const pin = { name: 'Burgeron', category: 'restaurant' as const, lat: 32.7922, lon: 34.9896, confidence: 'approximate', source: 'OpenAI estimate from the picture (±1 km, unverified)', country: 'Israel', locality: 'Haifa' };
+  const m = await matchListing({ ...pin, aliases: ['בורגרון'] }, search);
+  assert.equal(m.status, 'matched'); assert.equal((m as any).cand.googlePlaceId, 'G1');
+  assert.equal(asked[0], 'Burgeron, Haifa, Israel');
+  // Without the local-script name, the kind of place alone ("Burgeron restaurant") is enough here too.
+  asked.length = 0;
+  const m2 = await matchListing({ ...pin, aliases: [] }, async (q) => { asked.push(q); return /restaurant/.test(q) ? [{ ...listing, name: 'Burgeron - Haifa', names: ['Burgeron - Haifa'] }] : [gStreet]; });
+  assert.equal(m2.status, 'matched'); assert.ok(asked.includes('Burgeron restaurant, Haifa, Israel'));
+});
