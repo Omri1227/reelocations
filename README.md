@@ -20,7 +20,7 @@ OpenStreetMap and Google Places, and saves it to the user's own map and, when ve
 3. **Resolve and verify** the exact place against OpenStreetMap and Google Places, with a confidence decision.
 4. **Save** the pin to the user's map; a verified Google listing is also saved to a Google Maps list.
 
-<!-- Workflow visual (docs/showcase/workflow.png): Instagram Reel → Share Sheet → Shortcut → Identified Place → Google Maps -->
+<p align="center"><img src="docs/showcase/workflow.png" width="900" alt="Workflow: Instagram Reel → Share menu → Save Reel to Map Shortcut → confirmation → the new pin on the Reelocations map → place card → the place in Google Maps"></p>
 
 ## Key results
 

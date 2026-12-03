@@ -1,7 +1,7 @@
 # Showcase assets
 
-Visuals for the main README. None of these files exist yet; the README references them only in HTML comments until
-they are added, so there are no broken images.
+Visuals for the main README. `workflow.png` is in place; the others are referenced only in HTML comments until they
+are added, so there are no broken images.
 
 | File | Shows | Used in the README |
 |---|---|---|
