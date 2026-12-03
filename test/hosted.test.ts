@@ -172,8 +172,10 @@ test('one pin per Google listing: a new result for an existing listing joins tha
   s.addShare({ intake_id: 'i2', reel_key: 'ig:BBB', url: 'https://www.instagram.com/reel/BBB/', shortcode: 'BBB', raw_text: null, input_types: null, shared_at: '2026-11-11T10:00:00Z', note: null });
   const row = s.upsertPlace({ place_id: 'gplace:ChIJsame', name: 'Inoue', category: 'restaurant', kind: 'point', lat: 35.695, lon: 139.69, geometry_json: null, trailhead_json: null, confidence: 'confirmed', source: 'Google Maps', address: null, google_place_id: 'ChIJsame', coords_fetched_at: new Date().toISOString() });
   assert.equal(row.place_id, 'aiest:35.69,139.70', 'joined the existing pin'); assert.equal(s.listPlaces().length, 1);
-  // A duplicate made before this rule existed (seen live): merged, links kept.
-  s.db.prepare("INSERT INTO places(place_id,name,category,kind,lat,lon,confidence,source,google_place_id,created_at,updated_at) VALUES('gplace:dup','Inoue','restaurant','point',35.695,139.69,'confirmed','Google Maps','ChIJsame','2026-12-01','2026-12-01')").run();
+  // A duplicate made before this rule existed (seen live): merged, links kept. Created after the pin (relative to now:
+  // a fixed date here started failing once the calendar passed it).
+  const later = new Date(Date.now() + 86_400_000).toISOString();
+  s.db.prepare("INSERT INTO places(place_id,name,category,kind,lat,lon,confidence,source,google_place_id,created_at,updated_at) VALUES('gplace:dup','Inoue','restaurant','point',35.695,139.69,'confirmed','Google Maps','ChIJsame',?,?)").run(later, later);
   s.linkReelPlace({ reel_key: 'ig:BBB', place_id: 'gplace:dup', cue: 'Caption: "again"', cue_source: 'caption', role: 'featured', decided_by: 'auto' });
   assert.equal(s.mergeSameListing(), 1);
   assert.deepEqual(s.listPlaces().map((p) => p.place_id), ['aiest:35.69,139.70']);
