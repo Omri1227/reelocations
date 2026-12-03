@@ -1,35 +1,26 @@
 # Showcase assets
 
-Visuals for the main README. `workflow.png` is in place; the others are referenced only in HTML comments until they
-are added, so there are no broken images.
+Real product captures used by the main README, with personal details redacted (contacts, Reel links and creator
+handles, the owner's identity, and the user's location in Nearby). Do not replace them with unredacted originals.
 
-| File | Shows | Used in the README |
+| File | Shows | Where it is used |
 |---|---|---|
-| `workflow.png` | The full flow in connected screenshots with arrows: Instagram Reel → Share Sheet → Reelocations Shortcut → Identified Place → Google Maps | Under *How it works* (the main visual) |
-| `map-discovery.png` | The interactive map with saved places | Engineering highlights or a short *Product* section |
-| `location-details.png` | A place card and its link to the original Reel | Same |
-| `review-queue.png` | The Review Queue with alternative candidates | Next to highlight C (human-in-the-loop) |
-| `demo.mp4` | A short demonstration video | Near the top, under the description |
+| `workflow.png` | Annotated end-to-end workflow in 8 real screens: Instagram Reel → Share menu → Save Reel to Map → confirmation → new pin → place card → Google Maps | README, *How it works* |
+| `demo.mp4` | Edited demo, 9:16, 1080 × 1920, 27.4 s | README, top (via `demo-thumbnail.png`) |
+| `demo-thumbnail.png` | A still from `demo.mp4` (13 s) | README, link to the video |
+| `product-features.png` | Gallery of the six feature screenshots below | README, *Product* |
+| `global-collection.png` | World map and the collection by country | available for docs and posts |
+| `country-map.png` | Country map and category filters | available for docs and posts |
+| `nearby-discovery.png` | Places near the phone (location, place name and distance concealed) | available for docs and posts |
+| `review-queue.png` | Candidate review and manual verification (Reel link concealed) | available for docs and posts |
+| `location-details.png` | Place card linked to the original Reel | available for docs and posts |
+| `google-maps-sync.png` | The saved *Reelocations* list in the Google Maps app (owner identity concealed) | available for docs and posts |
 
-Guidelines: PNG, width about 1600 px for `workflow.png` and about 1200 px for the others; synthetic or consented data
-only (no personal Reels, account names or e-mail addresses).
+## How the video is shown
 
-## Adding the images
+GitHub does not play a video referenced by a relative path inside a README, so the README shows a clickable still
+(`demo-thumbnail.png`) that opens `demo.mp4` in GitHub's file viewer, which plays it.
 
-Replace the matching HTML comment in the README with, for example:
-
-```html
-<p align="center"><img src="docs/showcase/workflow.png" width="900" alt="Instagram Reel → Share Sheet → Reelocations Shortcut → Identified Place → Google Maps"></p>
-```
-
-## Adding the video
-
-GitHub does not play a video that is only referenced by a relative path in a README; it shows a link instead. Two
-options that work:
-
-1. **Recommended — GitHub video attachment.** Edit `README.md` on github.com and drag `demo.mp4` (≤ 10 MB on free
-   plans) into the editor. GitHub uploads it and inserts a `https://github.com/user-attachments/assets/…` URL; on its
-   own line that URL renders as an inline player. Check the preview before committing.
-2. **Clickable thumbnail.** Commit `demo.mp4` and a still frame (`demo-thumbnail.png`), then link the image to the file
-   or to an external video page:
-   `[![Reelocations demo](docs/showcase/demo-thumbnail.png)](docs/showcase/demo.mp4)`.
+To show an inline player on the README page itself instead: edit `README.md` on github.com, drag `demo.mp4` into
+the editor (GitHub's attachment limit is 10 MB on free plans, so a re-encoded smaller copy may be needed), and keep the
+`https://github.com/user-attachments/assets/…` line GitHub inserts on its own line.

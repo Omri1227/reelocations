@@ -11,7 +11,10 @@ Reelocations turns a shared Instagram Reel into a verified place on a map. It ex
 Reel's text, screenshot and speech, resolves it to the exact place (down to the branch of a chain) against
 OpenStreetMap and Google Places, and saves it to the user's own map and, when verified, to a list in Google Maps.
 
-<!-- Demo video: see docs/showcase/README.md for how it is embedded. -->
+<p align="center">
+  <a href="docs/showcase/demo.mp4"><img src="docs/showcase/demo-thumbnail.png" width="220" alt="Demo video: sharing a Reel and finding the place on the map and in Google Maps"></a><br>
+  <a href="docs/showcase/demo.mp4"><b>▶ Watch the 27-second demo</b></a>
+</p>
 
 ## How it works
 
@@ -74,6 +77,14 @@ OpenAI API. ([`src/sync/savedList.ts`](src/sync/savedList.ts), [`src/sync/savedL
 fixtures, a baseline run, a holdout split fixed by hash before tuning, failures classified by pipeline stage, and
 iterative fixes accepted only if they do not trade coverage for accuracy. Each bug found becomes a regression test.
 ([`scripts/eval-quality.ts`](scripts/eval-quality.ts), [docs/QUALITY-RESEARCH.md](docs/QUALITY-RESEARCH.md))
+
+## Product
+
+<p align="center"><img src="docs/showcase/product-features.png" width="820" alt="Product features: global collection by country, country map with category filters, Nearby discovery, Review Queue with candidates, place details, and the saved list in Google Maps"></p>
+
+Places grouped by country with category and cuisine filters, **Nearby** discovery, the **Review Queue** for uncertain
+matches, place cards linked to the original Reel, and the saved list in the Google Maps app. Screenshots are real
+captures with personal details redacted.
 
 ## Architecture
 
