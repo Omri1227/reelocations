@@ -7,7 +7,7 @@ import { mergeLines, simplify, fitLines } from '../src/geo/geometry.ts';
 import { Store } from '../src/db.ts';
 import { Budget, HARD_MONTHLY_CEILING_USD } from '../src/budget.ts';
 import { buildSnapshot, parseKml } from '../src/sync/kml.ts';
-import { decide, scoreCandidate, pickCue } from '../src/resolve/resolver.ts';
+import { addressQueries, decide, scoreCandidate, pickCue } from '../src/resolve/resolver.ts';
 import { describeFrames } from '../src/media/vision.ts';
 import { AppsScriptEmulator } from './support.ts';
 import type { Candidate, Clue } from '../src/types.ts';
@@ -352,4 +352,12 @@ test('resolver: a leftover clue whose lookup leads back to a pin this Reel alrea
   // A second listed name that leads somewhere else stays an open question.
   const open = await resolveReel([{ source: 'caption', text: '📍 Tendon Example Hanbei Tsukiji\n• Sample Kitchen Ueno' }], deps);
   assert.equal(open.status, 'needs_review', open.reason);
+});
+
+test('address lookup: retried without street-type words (OSM has "Ben Ami", not "Ben Ami Street")', () => {
+  assert.deepEqual(addressQueries('11 Ben Ami Street, Tel Aviv-Yafo'), ['11 Ben Ami Street, Tel Aviv-Yafo', '11 Ben Ami, Tel Aviv-Yafo']);
+  assert.deepEqual(addressQueries('Dizengoff St. 99, Tel Aviv'), ['Dizengoff St. 99, Tel Aviv', 'Dizengoff 99, Tel Aviv']);
+  assert.deepEqual(addressQueries('רחוב בן עמי 11, תל אביב'), ['רחוב בן עמי 11, תל אביב', 'בן עמי 11, תל אביב']);
+  assert.deepEqual(addressQueries('2-9-5 Azabujuban, Minato-ku, Tokyo'), ['2-9-5 Azabujuban, Minato-ku, Tokyo']);
+  assert.deepEqual(addressQueries('Streetwise Lane 4'), ['Streetwise Lane 4']);
 });

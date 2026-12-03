@@ -140,6 +140,18 @@ function crossScriptPartial(clue: Clue, c: Candidate): boolean {
 const COUNTRY_ALIASES = [['united states', 'united states of america', 'usa', 'us'], ['united kingdom', 'uk', 'great britain', 'england', 'scotland', 'wales'], ['turkey', 'turkiye'],
   ['czechia', 'czech republic'], ['south korea', 'korea', '대한민국', '한국'], ['japan', '日本'], ['china', '中国', '中國'], ['taiwan', '台灣', '台湾', '臺灣'], ['united arab emirates', 'uae'],
   ['netherlands', 'the netherlands', 'holland'], ['vietnam', 'viet nam'], ['myanmar', 'burma'], ['ivory coast', "cote d'ivoire"], ['russia', 'russian federation']];
+/**
+ * Ways to look up a street address: as written, then without street-type words. OSM often names a street without
+ * them ("Ben Ami", not "Ben Ami Street": seen live 2026-12-03, where "11 Ben Ami Street, Tel Aviv-Yafo" found nothing).
+ */
+export function addressQueries(address: string): string[] {
+  const bare = address
+    .replace(/(^|[\s,])(street|st\.?|road|rd\.?|avenue|ave\.?|boulevard|blvd\.?)(?=$|[\s,])/giu, '$1')
+    .replace(/(^|[\s,])(רחוב|רח['׳]|שדרות|שד['׳])(?=$|[\s,])/gu, '$1')
+    .replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+  return [...new Set([address.trim(), bare].filter(Boolean))];
+}
+
 export function inCountry(displayName: string, country: string): boolean {
   const d = norm(displayName), c = norm(country);
   const names = COUNTRY_ALIASES.find((g) => g.some((a) => norm(a) === c)) ?? [country];
@@ -533,8 +545,12 @@ export async function resolveReel(evidence: TextEvidence[], deps: ResolveDeps, o
   for (const p of opts.aiPlaces ?? []) {
     if (p.role !== 'featured' || !p.address || p.confidence === 'low') continue;
     if (links.some((l) => l.clueText === p.name || nameSimilarity(l.place.name, p.name) >= 0.85)) continue;
-    const hits = await deps.geocoder.search(p.city && !norm(p.address).includes(norm(coreArea(p.city.split(',').pop()!.trim()))) ? `${p.address}, ${p.city}` : p.address, { limit: 3 });
-    const h = hits.find((x) => !x.isArea && (!p.country || inCountry(x.displayName, p.country)));
+    const q = p.city && !norm(p.address).includes(norm(coreArea(p.city.split(',').pop()!.trim()))) ? `${p.address}, ${p.city}` : p.address;
+    let h: Candidate | undefined;
+    for (const v of addressQueries(q)) {
+      h = (await deps.geocoder.search(v, { limit: 3 })).find((x) => !x.isArea && (!p.country || inCountry(x.displayName, p.country)));
+      if (h) break;
+    }
     if (!h) { notes.push(`Address "${p.address}" for "${p.name}" not found on the map.`); continue; }
     const exactAddress = /\b(house|building|residential|commercial|retail)\b/.test(h.category) || /^\d/.test(h.displayName) || h.category === 'other';
     links.push({
