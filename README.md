@@ -12,8 +12,8 @@ Reel's text, screenshot and speech, resolves it to the exact place (down to the 
 OpenStreetMap and Google Places, and saves it to the user's own map and, when verified, to a list in Google Maps.
 
 <p align="center">
-  <a href="docs/showcase/demo.mp4"><img src="docs/showcase/demo-thumbnail.png" width="220" alt="Demo video: sharing a Reel and finding the place on the map and in Google Maps"></a><br>
-  <a href="docs/showcase/demo.mp4"><b>▶ Watch the 27-second demo</b></a>
+  <img src="docs/showcase/demo.gif" width="300" alt="Demo: sharing a Reel, finding the new pin on the map, and opening the place in Google Maps"><br>
+  <sub>Demo, sped up 1.6× · <a href="docs/showcase/demo.mp4">full-speed video (1.2 MB)</a></sub>
 </p>
 
 ## How it works

@@ -6,8 +6,8 @@ handles, the owner's identity, and the user's location in Nearby). Do not replac
 | File | Shows | Where it is used |
 |---|---|---|
 | `workflow.png` | Annotated end-to-end workflow in 8 real screens: Instagram Reel → Share menu → Save Reel to Map → confirmation → new pin → place card → Google Maps | README, *How it works* |
-| `demo.mp4` | Edited demo, 9:16, 1080 × 1920, 27.4 s | README, top (via `demo-thumbnail.png`) |
-| `demo-thumbnail.png` | A still from `demo.mp4` (13 s) | README, link to the video |
+| `demo.gif` | Animated preview of the demo, 300 px wide, 10 fps, sped up 1.6× (3 MB) | README, top: plays on the page |
+| `demo.mp4` | Full demo, 9:16, 720 × 1280, 27.4 s, H.264 (1.2 MB; re-encoded from the 1080 × 1920 original) | Linked under the GIF |
 | `product-features.png` | Gallery of the six feature screenshots below | README, *Product* |
 | `global-collection.png` | World map and the collection by country | available for docs and posts |
 | `country-map.png` | Country map and category filters | available for docs and posts |
@@ -18,10 +18,17 @@ handles, the owner's identity, and the user's location in Nearby). Do not replac
 
 ## How the video is shown
 
-GitHub does not play a video referenced by a relative path inside a README, so the README shows a clickable still
-(`demo-thumbnail.png`) that opens `demo.mp4` in GitHub's file viewer. The raw file is served as a download
-(`application/octet-stream`), so the inline-player option below is the most reliable way to play it on GitHub.
+GitHub does not play a video referenced by a relative path inside a README, and serves a repository video as a
+download. The README therefore shows `demo.gif`, which plays on the page itself, and links the compressed
+`demo.mp4` for the full-speed version.
 
-To show an inline player on the README page itself instead: edit `README.md` on github.com, drag `demo.mp4` into
-the editor (GitHub's attachment limit is 10 MB on free plans, so a re-encoded smaller copy may be needed), and keep the
-`https://github.com/user-attachments/assets/…` line GitHub inserts on its own line.
+Optional, for a real video player on the README page: edit `README.md` on github.com, drag `demo.mp4` (1.2 MB, well
+under GitHub's 10 MB attachment limit) into the editor, and keep the `https://github.com/user-attachments/assets/…`
+line GitHub inserts on its own line, in place of the GIF.
+
+To regenerate both files from the original (`ffmpeg`):
+
+```bash
+ffmpeg -i demo-original.mp4 -vf "setpts=PTS/1.6,fps=10,scale=320:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" demo.gif
+ffmpeg -i demo-original.mp4 -vf scale=720:-2 -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -movflags +faststart -an demo.mp4
+```
