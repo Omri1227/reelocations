@@ -1,4 +1,4 @@
-# reelocations — Roadmap
+# Reelocations — Roadmap
 
 > **Historical design notes (2026-11-09).** Written for the first, desktop-only version. The investigation findings and
 > the reasoning still hold; the architecture has since moved to a hosted server with accounts — see

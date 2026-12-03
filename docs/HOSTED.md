@@ -1,4 +1,4 @@
-# Hosted app (Railway) — reelocations
+# Hosted app (Railway) — Reelocations
 
 ```
 iPhone Shortcut ──► POST /api/intake/<personal token>  (or the old Apps Script inbox, still pulled every 60 s)
@@ -79,7 +79,7 @@ both confirm with the place's name (shared collections: the warning says it affe
 
 Shown only to the account that runs this installation (owner of collection 1); everyone else gets 403 from
 `/api/ai-usage`. OpenAI has **no supported API for the prepaid balance** (only spend/usage via admin keys), so you enter
-the balance (tap 🤖 → "Save balance"); reelocations subtracts the AI spend it records afterwards.
+the balance (tap 🤖 → "Save balance"); Reelocations subtracts the AI spend it records afterwards.
 
 - money left = min(prepaid balance − spend since it was entered, app cap `OPENAI_MONTHLY_BUDGET_USD` − spend this month,
   $3 global ceiling − all paid spend this month); 0 if OpenAI answered "insufficient quota", or if less than one
@@ -185,6 +185,10 @@ with the computer off, so the place opens its normal place card in the Google Ma
   had been signed in with Chrome on a Windows PC and copied to the server; Chrome 146+ on Windows binds Google sessions
   to the device (Device Bound Session Credentials), and the copied cookies cannot be renewed elsewhere. This is the
   best-supported explanation, not something Google confirms per session.
+- **Server-side sign-ins do not last indefinitely either (observed 2026-11-14 → 2026-12-03):** a session signed in on
+  the server itself, with its browser kept open between runs, saved 26 listings and was then signed out by Google about
+  12 hours after sign-in, with no restart or redeploy in between. Signing in again from Setup restores saving; the
+  queue keeps waiting places. Long-term session survival is an open problem, which is why this integration is beta.
 - **Operator tools (admin token):** `POST /api/admin/gmaps-probe` `{collection, place_id, name, address?, menu?,
   newlist?, diagnostics?}` opens a listing with the collection's session and reports the card, the Save menu's lists
   (`menu`), the New-list dialog with a screenshot (`newlist`, cancelled) or cookie names/expiry (`diagnostics`, never
@@ -210,7 +214,7 @@ infrastructure was added for accounts, sharing or sync.
 
 ## What is verified where
 
-| Behaviour | reelocations web app | Google My Maps | Google Maps iPhone app |
+| Behaviour | Reelocations web app | Google My Maps | Google Maps iPhone app |
 |---|---|---|---|
 | New pin appears | live (server-sent events, ≈1 s) — verified on a real iPhone | next publish (≈90 s) — verified | after reopening the map — verified on a real iPhone |
 | Edit (subtype, listing) | live — verified in emulation | next publish — verified on test maps | **not yet checked on the iPhone** |
