@@ -19,7 +19,8 @@ handles, the owner's identity, and the user's location in Nearby). Do not replac
 ## How the video is shown
 
 GitHub does not play a video referenced by a relative path inside a README, so the README shows a clickable still
-(`demo-thumbnail.png`) that opens `demo.mp4` in GitHub's file viewer, which plays it.
+(`demo-thumbnail.png`) that opens `demo.mp4` in GitHub's file viewer. The raw file is served as a download
+(`application/octet-stream`), so the inline-player option below is the most reliable way to play it on GitHub.
 
 To show an inline player on the README page itself instead: edit `README.md` on github.com, drag `demo.mp4` into
 the editor (GitHub's attachment limit is 10 MB on free plans, so a re-encoded smaller copy may be needed), and keep the
